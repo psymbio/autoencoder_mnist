@@ -1,0 +1,94 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\definecolor{myprimarycolor}{RGB}{0,79,105}
+\definecolor{lightblue}{RGB}{235,245,248}
+
+\begin{document}
+
+\begin{tikzpicture}[
+font=\small,
+node distance=0.9cm,
+block/.style={
+rectangle,
+rounded corners=3pt,
+draw=myprimarycolor,
+thick,
+fill=lightblue,
+minimum width=4.4cm,
+minimum height=1.1cm,
+align=center
+},
+annot/.style={
+rectangle,
+align=center,
+font=\footnotesize
+},
+arrow/.style={-{Latex[length=3mm]}, thick, draw=myprimarycolor}
+]
+
+% Latent Input
+\node[block] (latent) {
+\textbf{Latent Input}\\
+Compressed representation\\
+$1 \times 7 \times 7$
+};
+
+% Deconv Block 1
+\node[block, below=of latent] (d1) {
+\textbf{Deconv Block 1}\\
+ConvTranspose2D: $1 \rightarrow 8$\\
+Kernel: $3\times3$, Stride: 1, Padding: 1
+};
+
+\node[annot, right=1.8cm of d1] (b1) {
+ReLU activation\\
+Upsample $\times 2$\\
+Output: $8 \times 14 \times 14$
+};
+
+% Deconv Block 2
+\node[block, below=of d1] (d2) {
+\textbf{Deconv Block 2}\\
+ConvTranspose2D: $8 \rightarrow 16$\\
+Kernel: $3\times3$, Stride: 1, Padding: 1
+};
+
+\node[annot, right=1.8cm of d2] (b2) {
+ReLU activation\\
+Upsample $\times 2$\\
+Output: $16 \times 28 \times 28$
+};
+
+% Feature Expansion
+\node[block, below=of d2] (d3) {
+\textbf{Feature Expansion}\\
+ConvTranspose2D: $16 \rightarrow 8$\\
+Kernel: $3\times3$, Padding: 1
+};
+
+% Output Projection
+\node[block, below=of d3] (d4) {
+\textbf{Output Projection}\\
+ConvTranspose2D: $8 \rightarrow 1$\\
+Kernel: $3\times3$, Padding: 1
+};
+
+% Final Output
+\node[block, below=of d4] (output) {
+\textbf{Reconstructed Image}\\
+Output reconstruction\\
+$1 \times 28 \times 28$
+};
+
+% Arrows
+\draw[arrow] (latent) -- (d1);
+\draw[arrow] (d1) -- (d2);
+\draw[arrow] (d2) -- (d3);
+\draw[arrow] (d3) -- (d4);
+\draw[arrow] (d4) -- (output);
+
+\end{tikzpicture}
+
+\end{document}

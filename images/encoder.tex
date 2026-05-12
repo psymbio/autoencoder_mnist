@@ -1,0 +1,88 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+
+\definecolor{myprimarycolor}{RGB}{0,79,105}
+\definecolor{softgray}{RGB}{248,248,248}
+\definecolor{lightblue}{RGB}{235,245,248}
+
+\begin{document}
+
+\begin{tikzpicture}[
+font=\small,
+node distance=0.9cm,
+block/.style={
+rectangle,
+rounded corners=3pt,
+draw=myprimarycolor,
+thick,
+fill=lightblue,
+minimum width=4.4cm,
+minimum height=1.1cm,
+align=center
+},
+annot/.style={
+rectangle,
+align=center,
+font=\footnotesize
+},
+arrow/.style={-{Latex[length=3mm]}, thick, draw=myprimarycolor}
+]
+
+\node[block] (input) {
+\textbf{Input Image}\\
+MNIST grayscale digit\\
+$1 \times 28 \times 28$
+};
+
+\node[block, below=of input] (c1) {
+\textbf{Conv Block 1}\\
+Conv2D: $1 \rightarrow 8$\\
+Kernel: $3\times3$, Stride: 1, Padding: 1
+};
+
+\node[annot, right=1.8cm of c1] (a1) {
+ReLU activation\\
+MaxPool $2\times2$\\
+Output: $8 \times 14 \times 14$
+};
+
+\node[block, below=of c1] (c2) {
+\textbf{Conv Block 2}\\
+Conv2D: $8 \rightarrow 16$\\
+Kernel: $3\times3$, Stride: 1, Padding: 1
+};
+
+\node[annot, right=1.8cm of c2] (a2) {
+ReLU activation\\
+MaxPool $2\times2$\\
+Output: $16 \times 7 \times 7$
+};
+
+\node[block, below=of c2] (c3) {
+\textbf{Bottleneck Projection}\\
+Conv2D: $16 \rightarrow 8$\\
+Kernel: $3\times3$, Padding: 1
+};
+
+\node[block, below=of c3] (c4) {
+\textbf{Latent Compression}\\
+Conv2D: $8 \rightarrow 1$\\
+Kernel: $3\times3$, Padding: 1
+};
+
+\node[block, below=of c4] (latent) {
+\textbf{Latent Representation}\\
+Compressed feature map\\
+$1 \times 7 \times 7$
+};
+
+\draw[arrow] (input) -- (c1);
+\draw[arrow] (c1) -- (c2);
+\draw[arrow] (c2) -- (c3);
+\draw[arrow] (c3) -- (c4);
+\draw[arrow] (c4) -- (latent);
+
+\end{tikzpicture}
+
+\end{document}

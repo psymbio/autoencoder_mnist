@@ -1,0 +1,548 @@
+\documentclass[pdf, aspectratio=169]{beamer}
+
+\usepackage{amssymb,amsmath,amsthm,enumerate}
+\usepackage[utf8]{inputenc}
+\usepackage{array}
+\usepackage[parfill]{parskip}
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup[figure]{labelformat=empty}
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{bm}
+\usepackage{amsfonts,amscd}
+\usepackage[]{units}
+\usepackage{listings}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+
+%new commands
+\newcommand{\der}[2]{\frac{d#1}{d#2}}
+\newcommand{\nder}[3]{\frac{d^#1 #2}{d #3 ^ #1}}
+\newcommand{\pder}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\npder}[3]{\frac{\partial ^#1 #2}{\partial #3^#1}}
+\newcommand{\sentencelist}{def}
+\newcommand{\overbar}[1]{\mkern 1.5mu\overline{\mkern-1.5mu#1\mkern-1.5mu}\mkern 1.5mu}
+\newcommand{\lined}{\overbar}
+\newcommand{\perm}[2]{{}^{#1}\!P_{#2}}
+\newcommand{\comb}[2]{{}^{#1}C_{#2}}
+\newcommand{\intall}{\int_{-\infty}^{\infty}}
+\newcommand{\Var}[1]{\text{Var}\left(#1\right)}
+\newcommand{\E}[1]{\text{E}\left(#1\right)}
+\newcommand{\define}{\equiv}
+\newcommand{\diff}[1]{\mathrm{d}#1}
+\newcommand{\empy}[1]{{\color{darkorange}\emph{#1}}}
+\newcommand{\empr}[1]{{\color{myprimarycolor}\emph{#1}}}  % Changed to use custom color
+
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\theoremstyle{definition}
+
+\newcommand{\examplebox}[2]{
+\begin{tcolorbox}[colframe=myprimarycolor,colback=boxgray,title=#1]  % Changed to use custom color
+#2
+\end{tcolorbox}}
+
+\newcommand{\eld}[1]{\frac{d}{dt}(\frac{\partial L}{\partial \dot #1}) - \frac{\partial L}{\partial #1}=0}
+\newcommand{\euler}[1]{\frac{\partial L}{\partial #1}-\frac{d}{dt}(\frac{\partial L}{\partial \dot #1})}
+\newcommand{\eulerg}[1]{\frac{\partial g}{\partial #1}-\frac{d}{dt}(\frac{\partial g}{\partial \dot #1})}
+\newcommand{\divg}[1]{\nabla\cdot #1}
+\newcommand{\prob}[1]{P(#1\vert I)}
+
+% Define your custom color here - choose any RGB values
+\definecolor{myprimarycolor}{RGB}{0, 79, 105}  % Deep blue (teal-like)
+
+\usetheme{Stanford} 
+\input{./style_files_stanford/my_beamer_defs.sty}
+
+\title[Autoencoders for MNIST]{Under the Hood: Autoencoders for MNIST}
+\subtitle{From Raw Pixels to Latent Representations}
+
+\beamertemplatenavigationsymbolsempty
+
+\begin{document}
+
+\author[name, institure]{
+    \begin{tabular}{c} 
+    \Large
+    First\_Name Last\_Name\\
+    \footnotesize \href{mailto:email}{email}
+    \end{tabular}
+    \vspace{-4ex}}
+
+\institute{
+    % Removed the logo image line entirely
+    department\\
+    university}
+
+\date{\today}
+
+\begin{noheadline}
+\begin{frame}\maketitle\end{frame}
+\end{noheadline}
+
+%------------------------------------------------
+% OUTLINE SLIDE
+%------------------------------------------------
+\begin{frame}{Outline}
+    The main goals for this presentation:
+    \begin{itemize}
+        \item Understand the \empr{autoencoder} architecture and its components
+        \item Explore \empr{variational autoencoders (VAEs)} for generative modeling
+        \item Apply these concepts to the \empr{MNIST dataset}
+        \item Compare reconstruction quality and latent space representations
+    \end{itemize}
+\end{frame}
+
+%------------------------------------------------
+% SECTION: DATASET
+%------------------------------------------------
+\begin{frame}{Why MNIST?}
+
+The MNIST dataset is one of the most widely used benchmarks for understanding representation learning methods such as autoencoders and variational autoencoders.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+    \item \empr{Simple and clean dataset} — grayscale handwritten digit images with minimal preprocessing requirements
+    \item \empr{Fast experimentation} — small image size allows quick model training and testing
+    \item \empr{Easy visualization} — reconstructed outputs and latent space representations are directly interpretable
+    \item \empr{Standard benchmark} — enables comparison with existing literature and well-known results
+    \item \empr{Ideal for learning fundamentals} — helps focus on encoder-decoder behavior without unnecessary complexity
+\end{itemize}
+
+\vspace{0.1cm}
+
+\begin{center}
+\Large
+\empr{MNIST provides the perfect balance between simplicity and meaningful representation learning.}
+\end{center}
+
+\end{frame}
+
+%------------------------------------------------
+% SECTION: AUTOENCODER ARCHITECTURE
+%------------------------------------------------
+\begin{frame}{Autoencoder Architecture}
+
+\begin{block}{Core Components}
+\begin{itemize}
+    \item \empr{Encoder}: $z = f_\theta(x)$
+    \begin{itemize}
+        \item Maps input image $x$ into a compact latent representation $z$
+        \item Performs dimensionality reduction while preserving important features
+    \end{itemize}
+
+    \vspace{0.2cm}
+
+    \item \empr{Decoder}: $\hat{x} = g_\phi(z)$
+    \begin{itemize}
+        \item Reconstructs the input $\hat{x}$ from the latent space
+        \item Learns the inverse mapping of the encoder
+    \end{itemize}
+
+    \vspace{0.2cm}
+
+    \item \empr{Reconstruction Loss}
+    \[
+    \mathcal{L} = \|x - \hat{x}\|^2
+    \]
+    Measures how accurately the model reconstructs the original input
+\end{itemize}
+\end{block}
+
+\end{frame}
+
+%------------------------------------------------
+\begin{frame}{Encoder Architecture}
+
+\begin{columns}[T]
+
+\begin{column}{0.45\textwidth}
+\begin{center}
+    \includegraphics[width=0.90\textwidth]{images/encoder.pdf}
+\end{center}
+\end{column}
+
+\begin{column}{0.55\textwidth}
+\small
+
+The encoder progressively compresses the input image into a compact latent representation.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+    \item Extracts meaningful features from the input
+    \item Reduces spatial dimensions using convolution + max pooling
+    \item Learns a compressed latent space representation
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Decoder Architecture}
+
+\begin{columns}[T]
+
+\begin{column}{0.45\textwidth}
+\begin{center}
+    \includegraphics[width=0.90\textwidth]{images/decoder.pdf}
+\end{center}
+\end{column}
+
+\begin{column}{0.55\textwidth}
+\small
+
+The decoder reconstructs the original image from the compressed latent representation.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+    \item Expands the latent space back to image dimensions
+    \item Uses transpose convolutions and upsampling
+    \item Produces the final reconstructed output
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% SECTION: RESULTS AND ANALYSIS
+%------------------------------------------------
+
+\begin{frame}{Reconstruction Results}
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/reconstruction.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.52\textwidth}
+\small
+
+The trained autoencoder successfully reconstructs handwritten digits while preserving their key structural features.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Input images are compressed into a latent representation
+\item Decoder reconstructs images from the compressed space
+\item Reconstruction quality is measured using MSE loss
+\item Most digits preserve overall shape and stroke structure
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Latent Space Formation}
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/latent_formation.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.52\textwidth}
+\small
+
+The encoder gradually transforms the original image into a compact latent representation.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Convolution layers extract local spatial patterns
+\item Max pooling reduces dimensionality progressively
+\item Important semantic features are preserved
+\item Final latent space size becomes compact and informative
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% NEW SLIDE: PCA OF ORIGINAL DATASET (2D)
+%------------------------------------------------
+
+\begin{frame}{PCA of Original Pixel Space (2D)}
+
+\begin{columns}[T]
+
+\begin{column}{0.50\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pca_original_2d.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.50\textwidth}
+\small
+
+Principal Component Analysis applied directly to the raw pixel values of MNIST images.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Each image is a 784-dimensional vector
+\item PCA reduces to 2 principal components for visualization
+\item Significant overlap between digit classes
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% NEW SLIDE: PCA OF ORIGINAL DATASET (3D)
+%------------------------------------------------
+
+\begin{frame}{PCA of Original Pixel Space (3D)}
+
+\begin{columns}[T]
+
+\begin{column}{0.50\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pca_original_3d.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.50\textwidth}
+\small
+
+The first three principal components of the original image space provide a slightly better view, but limitations remain.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Three-dimensional projection reveals more structure
+\item Digit classes still show substantial mixing
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% NEW SLIDE: PCA OF LATENT SPACE (2D)
+%------------------------------------------------
+
+\begin{frame}{PCA of Learned Latent Space (2D)}
+
+\begin{columns}[T]
+
+\begin{column}{0.50\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pca_latent_2d.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.50\textwidth}
+\small
+
+PCA is applied to the autoencoder's learned latent vectors, not the original pixels.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Still not there yet
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% NEW SLIDE: PCA OF LATENT SPACE (3D)
+%------------------------------------------------
+
+\begin{frame}{PCA of Learned Latent Space (3D)}
+
+\begin{columns}[T]
+
+\begin{column}{0.50\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pca_latent_3d.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.50\textwidth}
+\small
+
+The three-dimensional PCA projection of the latent space reveals even clearer separation.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Distinct clusters emerge for different digit classes
+\item Similar digits (e.g., 9/7, 3/8) remain closer
+\item Latent space organizes digits by their structural features
+\item Provides an interpretable low-dimensional view of the learned manifold
+\item Demonstrates the power of representation learning
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% SLIDE: COMPARISON OF EXPLAINED VARIANCES
+%------------------------------------------------
+
+\begin{frame}{PCA Comparison: Original vs Latent Space}
+
+\begin{center}
+\includegraphics[width=0.82\textwidth]{images/comparison_of_explained_variance.png}
+\end{center}
+
+\vspace{0.2cm}
+
+\small
+
+The latent representation explains significantly more variance in fewer dimensions compared to the original image space.
+
+\begin{itemize}
+\item Original MNIST images begin in 784-dimensional space
+\item Encoder compresses them into a structured latent representation
+\item PCA on latent space preserves more meaningful information
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+% NEW SLIDE: CLUSTERING ON LATENT SPACE (UPDATED)
+%------------------------------------------------
+
+\begin{frame}{K-Means Clustering on Latent Space}
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/k_means_latent_3d.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.52\textwidth}
+\small
+
+K-Means clustering is applied to the PCA-reduced latent vectors (3 components) to evaluate unsupervised class separability.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Performance is okay-ish
+\item But it reveals to us some clusters are easier to identify than others (0 and 1)
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+% SLIDE: CONFUSION MATRIX
+%------------------------------------------------
+
+\begin{frame}{Confusion Matrix of K-Means Clustering}
+
+\begin{center}
+\includegraphics[width=0.60\textwidth]{images/conf_mat_k_means_2.png}
+\end{center}
+
+\small
+
+The confusion matrix shows how well unsupervised clusters align with true digit labels.
+
+\begin{itemize}
+\item Strong diagonal values indicate successful clustering
+\item Confusions commonly occur between visually similar digits
+\item Digits such as (2/6), (7,9) show higher overlap
+\item 8 is just very hard to work with
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Per-Class Reconstruction Error}
+
+\begin{columns}[T]
+
+\begin{column}{0.52\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/per_class_reconstruction_error.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\small
+
+Reconstruction error is analyzed separately for each digit class.
+
+\vspace{0.1cm}
+
+\begin{itemize}
+\item Simple digits like 1 usually have lower error
+\item Complex digits like 8 often show higher loss
+\item Higher structural complexity increases difficulty
+\item Confirms meaningful behavior of the encoder-decoder model
+\end{itemize}
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Conclusion}
+
+\begin{block}{Key Takeaways}
+\begin{itemize}
+\item Autoencoders learn compact and meaningful latent representations
+\item Latent space captures important digit structure beyond raw pixels
+\item PCA and K-Means show improved separability after encoding
+\item Per-class reconstruction analysis highlights complexity differences
+\item Learned nonlinear representations outperform simple linear compression
+\end{itemize}
+\end{block}
+
+\vspace{0.4cm}
+
+% \begin{center}
+% \Large
+% \empr{Representation learning makes compression interpretable and useful.}
+% \end{center}
+
+\end{frame}
+
+%------------------------------------------------
+
+\end{document}
